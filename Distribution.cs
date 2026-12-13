@@ -52,13 +52,19 @@ static class Distribution {
     static string Hash(byte[] bytes) {
         using(var h=SHA256.Create()) return "sha256:"+BitConverter.ToString(h.ComputeHash(bytes)).Replace("-","").ToLowerInvariant();
     }
+    static HttpClient UpdateClient() {
+        // Legacy .NET Framework defaults here only enable SSL 3 and TLS 1.0.
+        System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
+        var client=new HttpClient();
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("DoweStepsRecorder/"+Current);
+        client.Timeout=TimeSpan.FromSeconds(60);
+        client.MaxResponseContentBufferSize=32000000;
+        return client;
+    }
     public static async void Check(Recorder owner,bool manual) {
         const string repo="mrjohndowe/stepsRecorder";
         try {
-            using(var client=new HttpClient()) {
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("DoweStepsRecorder/1.0");
-                client.Timeout=TimeSpan.FromSeconds(60);
-                client.MaxResponseContentBufferSize=32000000;
+            using(var client=UpdateClient()) {
                 var response=await client.GetAsync("https://api.github.com/repos/"+repo+"/releases/latest");
                 if(response.StatusCode==System.Net.HttpStatusCode.NotFound){
                     if(manual && !owner.IsDisposed) MessageBox.Show(owner,"No published releases yet.");
@@ -93,6 +99,6 @@ static class Distribution {
                 }
                 throw new InvalidDataException("Release has no installer.");
             }
-        } catch(Exception e) { if(manual && !owner.IsDisposed) MessageBox.Show(owner,e.Message,"Update unavailable"); }
+        } catch(Exception e) { if(manual && !owner.IsDisposed) MessageBox.Show(owner,e.GetBaseException().Message+"\r\n\r\nManual download: https://github.com/"+repo+"/releases/latest","Update unavailable"); }
     }
 }

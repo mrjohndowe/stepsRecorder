@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed GitHub update checks failing on older .NET Framework network defaults by using TLS 1.2.
+
 - Cover sensitive screenshot areas with permanent black boxes and edit step titles before exporting HTML or ZIP reports.
 
 - Added a Dowe recording icon to the app, installer, Windows shortcuts and download page.
