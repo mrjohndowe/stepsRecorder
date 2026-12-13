@@ -10,6 +10,10 @@ Press Record and click outside the recorder. Each mouse press records the clicke
 
 Stop, select steps, add comments or remove images, then save HTML or ZIP. Extract ZIP reports before opening Steps.html. Print from the browser for PDF. Unsaved sessions are held in memory and stop at 100 MB of compressed images. Review before sharing.
 
+## Typing instructions
+
+Select a click and enter the text to show in **Type**. Press Enter in that field or select **Then press Enter** to include the key instruction. Leave the field empty and check the box for a standalone Enter step. **Clear** removes both from the selected step. The line appears above the comment and screenshot. Text typed in other applications is never captured. Redact any sensitive information visible in screenshots separately.
+
 ## Cover private information
 
 Pause or stop recording, select a step and click **Redact screenshot**. Drag over each private area with a little extra margin. Use **Actual size** to zoom in, scroll to inspect details, or **Undo** to remove the last box. Edit the step title if it names a private document. **Cancel** discards pending edits.

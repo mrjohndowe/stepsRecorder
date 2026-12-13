@@ -21,7 +21,8 @@ class Recorder : Form {
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window,uint flags);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr window,StringBuilder title,int length);
     class Step {
-        public string Label,Note="";
+        public string Label,Note="",Typed="";
+        public bool Enter;
         public byte[] Photo;
         public string Mime="image/jpeg";
         public override string ToString(){ return Label; }
@@ -30,6 +31,11 @@ class Recorder : Form {
     readonly ListBox list=new ListBox{Dock=DockStyle.Left,Width=295,HorizontalScrollbar=true,IntegralHeight=false};
     readonly Button redact=new Button{Text="Redact screenshot",Dock=DockStyle.Top,FlatStyle=FlatStyle.Flat,Height=36};
     readonly PictureBox preview=new PictureBox{Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom};
+    readonly Panel instructions=new Panel{Dock=DockStyle.Bottom,Height=42,Padding=new Padding(0,7,0,4),Enabled=false};
+    readonly TextBox typed=new TextBox{Dock=DockStyle.Fill,AccessibleName="Text to type for selected step"};
+    readonly CheckBox enter=new CheckBox{Dock=DockStyle.Right,Text="Then press Enter",Width=158,Padding=new Padding(8,0,0,0)};
+    readonly Button clearTyping=new Button{Dock=DockStyle.Right,Text="Clear",Width=74,FlatStyle=FlatStyle.Flat};
+    bool loadingStep;
     readonly TextBox note=new TextBox{Dock=DockStyle.Bottom,Multiline=true,Height=61,ScrollBars=ScrollBars.Vertical};
     readonly Label status=new Label{AutoSize=true,Margin=new Padding(8,13,4,4)};
     readonly FlowLayoutPanel bar=new FlowLayoutPanel{Dock=DockStyle.Top,Height=58,Padding=new Padding(0,5,0,0)};
@@ -75,6 +81,17 @@ class Recorder : Form {
         redact.Click+=delegate{EditStep();};
         body.Controls.Add(new Label{Text="Comment on selected step",Dock=DockStyle.Bottom,Height=34,TextAlign=ContentAlignment.MiddleLeft});
         body.Controls.Add(note);
+        instructions.Controls.Add(typed);
+        instructions.Controls.Add(new Label{Text="Type:",Width=54,Dock=DockStyle.Left,TextAlign=ContentAlignment.MiddleLeft});
+        instructions.Controls.Add(enter);
+        instructions.Controls.Add(clearTyping);
+        body.Controls.Add(instructions);
+        typed.TextChanged+=delegate{UpdateTyping();};
+        enter.CheckedChanged+=delegate{UpdateTyping();};
+        typed.KeyDown+=delegate(object sender,KeyEventArgs e){
+            if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;enter.Checked=true;}
+        };
+        clearTyping.Click+=delegate{ClearTyping();};
         Controls.Add(body); Controls.Add(list); Controls.Add(bar); Controls.Add(head);
         list.SelectedIndexChanged+=delegate{
             var s=list.SelectedItem as Step;
@@ -82,6 +99,12 @@ class Recorder : Form {
             preview.Image=null;
             if(old!=null) old.Dispose();
             if(s!=null) using(var ms=new MemoryStream(s.Photo)) using(var img=Image.FromStream(ms)) preview.Image=new Bitmap(img);
+            loadingStep=true;
+            instructions.Enabled=s!=null;
+            typed.Text=s==null?"":s.Typed;
+            typed.ClearUndo();
+            enter.Checked=s!=null && s.Enter;
+            loadingStep=false;
             note.Enabled=s!=null;
             note.Text=s==null?"":s.Note;
             remove.Enabled=s!=null;
@@ -101,11 +124,24 @@ class Recorder : Form {
             Stop();
         };
     }
+    void UpdateTyping(){
+        var step=list.SelectedItem as Step;
+        if(loadingStep || step==null)return;
+        step.Typed=typed.Text;
+        step.Enter=enter.Checked;
+        dirty=true;
+        State();
+    }
+    void ClearTyping(){
+        typed.Clear();
+        typed.ClearUndo();
+        enter.Checked=false;
+    }
     void Colors(){
         BackColor=dark?Color.FromArgb(21,24,30):Color.WhiteSmoke;
         ForeColor=dark?Color.WhiteSmoke:Color.FromArgb(24,29,39);
-        list.BackColor=note.BackColor=preview.BackColor=dark?Color.FromArgb(33,38,47):Color.White;
-        list.ForeColor=note.ForeColor=ForeColor;
+        typed.BackColor=list.BackColor=note.BackColor=preview.BackColor=dark?Color.FromArgb(33,38,47):Color.White;
+        typed.ForeColor=list.ForeColor=note.ForeColor=ForeColor;
         foreach(Control c in bar.Controls) if(c is Button)c.BackColor=dark?Color.FromArgb(50,57,70):Color.Gainsboro;
         start.BackColor=Color.FromArgb(188,34,52);start.ForeColor=Color.White;
         theme.Text=dark?"Light mode":"Dark mode";
@@ -212,7 +248,14 @@ class Recorder : Form {
             if(description.Length>0)writer.Write("<p style='overflow-wrap:anywhere'>"+WebUtility.HtmlEncode(description)+"</p>");
             writer.Write("Exported "+DateTime.Now.ToString("yyyy-MM-dd HH:mm")+" &middot; "+steps.Count+" steps");
             int n=0;
-            foreach(var s in steps)writer.Write("<section><h3>"+(++n)+". "+WebUtility.HtmlEncode(s.Label)+"</h3><p>"+WebUtility.HtmlEncode(s.Note)+"</p><img src='data:"+s.Mime+";base64,"+Convert.ToBase64String(s.Photo)+"'></section>");
+            foreach(var s in steps){
+                writer.Write("<section><h3>"+(++n)+". "+WebUtility.HtmlEncode(s.Label)+"</h3>");
+                if(s.Typed.Length>0){
+                    writer.Write("<p style='overflow-wrap:anywhere'>Type: "+WebUtility.HtmlEncode(s.Typed)+(s.Enter?" then press Enter":"")+"</p>");
+                }else if(s.Enter)writer.Write("<p>Press Enter</p>");
+                if(s.Note.Length>0)writer.Write("<p>"+WebUtility.HtmlEncode(s.Note)+"</p>");
+                writer.Write("<img src='data:"+s.Mime+";base64,"+Convert.ToBase64String(s.Photo)+"'></section>");
+            }
         }
     }
     string description="";
@@ -254,6 +297,7 @@ class Recorder : Form {
         }
     }
     static void VerifyRedaction(string html,string original){
+        if(!html.Contains("</h3><p style='overflow-wrap:anywhere'>Type: example.org?a=1&amp;b=2 then press Enter</p><p>&lt;test&gt;</p><img") || html.Contains("private-placeholder"))throw new Exception("Typing instruction mismatch");
         const string expected="Instructions for 'Setup &amp; Login.v2'";
         if(!html.Contains("<title>"+expected+"</title>") || !html.Contains("<h1>"+expected+"</h1>") || html.Contains(@"C:\Private"))throw new Exception("Report title mismatch");
         int intro=html.IndexOf("First &lt;step&gt; &amp; next");
@@ -279,6 +323,15 @@ class Recorder : Form {
             f.Stop();
             f.RecordClick(Screen.PrimaryScreen.Bounds.Location,IntPtr.Zero,513,DateTime.Now);
             f.note.Text="<test>";
+            f.typed.Text="private-placeholder";
+            f.enter.Checked=true;
+            f.ClearTyping();
+            if(f.steps[0].Typed!="" || f.steps[0].Enter || f.typed.CanUndo)throw new Exception("Clear failed");
+            f.typed.Text="example.org?a=1&b=2";
+            f.enter.Checked=true;
+            f.list.SelectedIndex=-1;
+            f.list.SelectedIndex=0;
+            if(!f.enter.Checked || f.typed.Text!="example.org?a=1&b=2")throw new Exception("Selection failed");
             string original=Convert.ToBase64String(f.steps[0].Photo);
             using(var sample=new Bitmap(100,60)){
                 using(var graphics=Graphics.FromImage(sample))graphics.Clear(Color.White);

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added editable typing instructions, an optional Enter action and a Clear button for each click in HTML and ZIP reports.
+
 - Save an optional instruction or description directly below the report title.
 
 - HTML and ZIP reports now use the saved filename without its extension in the heading and browser tab.
