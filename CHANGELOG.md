@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Save an optional instruction or description directly below the report title.
+
+- HTML and ZIP reports now use the saved filename without its extension in the heading and browser tab.
+
 - Fixed GitHub update checks failing on older .NET Framework network defaults by using TLS 1.2.
 
 - Cover sensitive screenshot areas with permanent black boxes and edit step titles before exporting HTML or ZIP reports.

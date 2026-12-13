@@ -127,7 +127,7 @@ class Recorder : Form {
         if(!Discard())return;
         active=true;Toggle();
         if(!active)return;
-        list.Items.Clear();steps.Clear();size=0;dirty=false;State();
+        description="";list.Items.Clear();steps.Clear();size=0;dirty=false;State();
     }
     void Toggle(){
         generation++;
@@ -201,30 +201,63 @@ class Recorder : Form {
         size-=steps[i].Photo.Length;steps.RemoveAt(i);list.Items.RemoveAt(i);
         list.SelectedIndex=Math.Min(i,steps.Count-1);dirty=steps.Count>0;State();
     }
-    void Report(Stream stream){
+    void Report(Stream stream,string fileName){
+        string title="Instructions for '"+WebUtility.HtmlEncode(Path.GetFileNameWithoutExtension(fileName))+"'";
         using(var writer=new StreamWriter(stream,Encoding.UTF8)){
-            writer.Write("<!doctype html><meta charset=utf-8><title>Dowe Steps Recorder</title><style>body{max-width:1100px;margin:4% auto;background:#171a20;color:white;font:16px Segoe UI,sans-serif}img{max-width:100%}section{break-inside:avoid;border-top:3px solid crimson;margin:2em 0}p{white-space:pre-wrap} @media print{body{background:white;color:black}}</style>");
+            writer.Write("<!doctype html><meta charset=utf-8><title>"+title+"</title><style>body{max-width:1100px;margin:4% auto;background:#171a20;color:white;font:16px Segoe UI,sans-serif}img{max-width:100%}section{break-inside:avoid;border-top:3px solid crimson;margin:2em 0}p{white-space:pre-wrap} @media print{body{background:white;color:black}}</style>");
             using(var logo=typeof(Recorder).Assembly.GetManifestResourceStream("logo.png"))using(var bytes=new MemoryStream()){
                 logo.CopyTo(bytes);writer.Write("<img width=185 src='data:image/png;base64,"+Convert.ToBase64String(bytes.ToArray())+"'>");
             }
-            writer.Write("<h1>Steps Recorder</h1>Exported "+DateTime.Now.ToString("yyyy-MM-dd HH:mm")+" &middot; "+steps.Count+" steps");
+            writer.Write("<h1>"+title+"</h1>");
+            if(description.Length>0)writer.Write("<p style='overflow-wrap:anywhere'>"+WebUtility.HtmlEncode(description)+"</p>");
+            writer.Write("Exported "+DateTime.Now.ToString("yyyy-MM-dd HH:mm")+" &middot; "+steps.Count+" steps");
             int n=0;
             foreach(var s in steps)writer.Write("<section><h3>"+(++n)+". "+WebUtility.HtmlEncode(s.Label)+"</h3><p>"+WebUtility.HtmlEncode(s.Note)+"</p><img src='data:"+s.Mime+";base64,"+Convert.ToBase64String(s.Photo)+"'></section>");
         }
     }
+    string description="";
+    bool AskDescription(string fileName){
+        using(var dialog=new Form{
+            Text="Instructions for '"+Path.GetFileNameWithoutExtension(fileName)+"'",
+            Font=Font,BackColor=BackColor,ForeColor=ForeColor,Icon=Icon,
+            StartPosition=FormStartPosition.CenterParent,ShowInTaskbar=false,
+            MinimizeBox=false,MaximizeBox=false,FormBorderStyle=FormBorderStyle.FixedDialog,
+            ClientSize=new Size(520,232),Padding=new Padding(16)}){
+            var input=new TextBox{Dock=DockStyle.Fill,Multiline=true,AcceptsReturn=true,
+                ScrollBars=ScrollBars.Vertical,BackColor=note.BackColor,ForeColor=note.ForeColor,Text=description};
+            var actions=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=54,
+                FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(0,10,0,0)};
+            var ok=new Button{Text="Save report",DialogResult=DialogResult.OK,FlatStyle=FlatStyle.Flat,
+                BackColor=Color.FromArgb(188,34,52),ForeColor=Color.White,Size=new Size(130,36)};
+            var cancel=new Button{Text="Cancel",DialogResult=DialogResult.Cancel,FlatStyle=FlatStyle.Flat,Size=new Size(100,36)};
+            actions.Controls.AddRange(new Control[]{ok,cancel});
+            dialog.Controls.Add(input);
+            dialog.Controls.Add(new Label{Text="Quick instruction or description (optional)",Dock=DockStyle.Top,Height=32});
+            dialog.Controls.Add(actions);
+            dialog.CancelButton=cancel;
+            dialog.ActiveControl=input;
+            if(dialog.ShowDialog(this)!=DialogResult.OK)return false;
+            description=input.Text.Trim();
+            return true;
+        }
+    }
     void Save(){
         using(var d=new SaveFileDialog{Filter="HTML report|*.html|ZIP archive|*.zip",FileName="Steps-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")}){
-            if(d.ShowDialog(this)!=DialogResult.OK)return;
+            if(d.ShowDialog(this)!=DialogResult.OK || !AskDescription(d.FileName))return;
             try{
                 using(var file=File.Create(d.FileName)){
-                    if(d.FilterIndex==2)using(var zip=new ZipArchive(file,ZipArchiveMode.Create))Report(zip.CreateEntry("Steps.html").Open());
-                    else Report(file);
+                    if(d.FilterIndex==2)using(var zip=new ZipArchive(file,ZipArchiveMode.Create))Report(zip.CreateEntry("Steps.html").Open(),d.FileName);
+                    else Report(file,d.FileName);
                 }
                 dirty=false;State();
             }catch(Exception e){MessageBox.Show(e.Message,"Save failed");}
         }
     }
     static void VerifyRedaction(string html,string original){
+        const string expected="Instructions for 'Setup &amp; Login.v2'";
+        if(!html.Contains("<title>"+expected+"</title>") || !html.Contains("<h1>"+expected+"</h1>") || html.Contains(@"C:\Private"))throw new Exception("Report title mismatch");
+        int intro=html.IndexOf("First &lt;step&gt; &amp; next");
+        if(intro<html.IndexOf("</h1>") || intro>html.IndexOf("<section>"))throw new Exception("Report description missing or misplaced");
         const string marker="data:image/png;base64,";
         int start=html.LastIndexOf(marker,StringComparison.Ordinal)+marker.Length;
         if(start<marker.Length || html.Contains(original) || !html.Contains("&lt;test&gt;"))throw new Exception("Unsafe report");
@@ -255,11 +288,12 @@ class Recorder : Form {
                 f.steps[0].Photo=Redactor.Flatten(sample,new[]{first,second});
                 f.steps[0].Mime="image/png";
             }
-            var ms=new MemoryStream();f.Report(ms);
+            f.description="First <step> & next";
+            var ms=new MemoryStream();f.Report(ms,@"C:\Private\Setup & Login.v2.html");
             VerifyRedaction(Encoding.UTF8.GetString(ms.ToArray()),original);
             if(!Encoding.UTF8.GetString(ms.ToArray()).Contains("&lt;test&gt;"))throw new Exception();
             var archive=new MemoryStream();
-            using(var zip=new ZipArchive(archive,ZipArchiveMode.Create,true))f.Report(zip.CreateEntry("Steps.html").Open());
+            using(var zip=new ZipArchive(archive,ZipArchiveMode.Create,true))f.Report(zip.CreateEntry("Steps.html").Open(),@"C:\Private\Setup & Login.v2.zip");
             archive.Position=0;
             using(var zip=new ZipArchive(archive,ZipArchiveMode.Read))using(var reader=new StreamReader(zip.GetEntry("Steps.html").Open()))VerifyRedaction(reader.ReadToEnd(),original);
             f.Delete();
