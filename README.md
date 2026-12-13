@@ -10,6 +10,12 @@ Press Record and click outside the recorder. Each mouse press records the clicke
 
 Stop, select steps, add comments or remove images, then save HTML or ZIP. Extract ZIP reports before opening Steps.html. Print from the browser for PDF. Unsaved sessions are held in memory and stop at 100 MB of compressed images. Review before sharing.
 
+## Cover private information
+
+Pause or stop recording, select a step and click **Redact screenshot**. Drag over each private area with a little extra margin. Use **Actual size** to zoom in, scroll to inspect details, or **Undo** to remove the last box. Edit the step title if it names a private document. **Cancel** discards pending edits.
+
+**Apply permanently** replaces the screenshot in the current session. Black boxes become opaque pixels in both HTML and ZIP reports. Review comments and other steps separately. Save the edited report again. Previously exported files are unchanged.
+
 ## Install and update
 
 Shortcuts are created on the desktop and Start menu. To uninstall, close the app and remove those shortcuts and the folder:  

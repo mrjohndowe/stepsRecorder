@@ -23,10 +23,12 @@ class Recorder : Form {
     class Step {
         public string Label,Note="";
         public byte[] Photo;
+        public string Mime="image/jpeg";
         public override string ToString(){ return Label; }
     }
     readonly List<Step> steps=new List<Step>();
     readonly ListBox list=new ListBox{Dock=DockStyle.Left,Width=295,HorizontalScrollbar=true,IntegralHeight=false};
+    readonly Button redact=new Button{Text="Redact screenshot",Dock=DockStyle.Top,FlatStyle=FlatStyle.Flat,Height=36};
     readonly PictureBox preview=new PictureBox{Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom};
     readonly TextBox note=new TextBox{Dock=DockStyle.Bottom,Multiline=true,Height=61,ScrollBars=ScrollBars.Vertical};
     readonly Label status=new Label{AutoSize=true,Margin=new Padding(8,13,4,4)};
@@ -69,6 +71,8 @@ class Recorder : Form {
         bar.Controls.Add(status);
         var body=new Panel{Dock=DockStyle.Fill,Padding=new Padding(12,0,0,0)};
         body.Controls.Add(preview);
+        body.Controls.Add(redact);
+        redact.Click+=delegate{EditStep();};
         body.Controls.Add(new Label{Text="Comment on selected step",Dock=DockStyle.Bottom,Height=34,TextAlign=ContentAlignment.MiddleLeft});
         body.Controls.Add(note);
         Controls.Add(body); Controls.Add(list); Controls.Add(bar); Controls.Add(head);
@@ -81,6 +85,7 @@ class Recorder : Form {
             note.Enabled=s!=null;
             note.Text=s==null?"":s.Note;
             remove.Enabled=s!=null;
+            State();
         };
         note.TextChanged+=delegate{
             var s=list.SelectedItem as Step;
@@ -111,6 +116,7 @@ class Recorder : Form {
         pause.Text=hook==IntPtr.Zero && active?"Resume":"Pause";
         save.Enabled=!active && steps.Count>0;
         remove.Enabled=list.SelectedIndex>=0;
+        redact.Enabled=remove.Enabled && hook==IntPtr.Zero;
         update.Enabled=!Busy;
         string mode=!active?"Ready":hook==IntPtr.Zero?"Paused":"Recording";
         status.Text=mode+"  /  "+steps.Count+(dirty?" *":"");
@@ -168,6 +174,28 @@ class Recorder : Form {
             if(size>=100*1024*1024){Stop();MessageBox.Show("Recording stopped at 100 MB. Save your report before starting again.");}
         } catch(Exception e){Stop();MessageBox.Show(e.Message,"Capture stopped");}
     }
+    void EditStep(){
+        var step=list.SelectedItem as Step;
+        if(step==null || hook!=IntPtr.Zero)return;
+        try {
+            using(var editor=new Redactor(this,preview.Image,step.Label)){
+                if(editor.ShowDialog(this)!=DialogResult.OK)return;
+                byte[] result=editor.Render();
+                if(result!=null){
+                    size+=result.Length-step.Photo.Length;
+                    step.Photo=result;
+                    step.Mime="image/png";
+                }
+                step.Label=editor.Caption;
+                dirty=true;
+                int index=list.SelectedIndex;
+                list.SelectedIndex=-1;
+                list.Items[index]=step;
+                list.SelectedIndex=index;
+                State();
+            }
+        } catch(Exception e){MessageBox.Show(this,e.Message,"Screenshot edit failed");}
+    }
     void Delete(){
         int i=list.SelectedIndex;if(i<0)return;
         size-=steps[i].Photo.Length;steps.RemoveAt(i);list.Items.RemoveAt(i);
@@ -181,7 +209,7 @@ class Recorder : Form {
             }
             writer.Write("<h1>Steps Recorder</h1>Exported "+DateTime.Now.ToString("yyyy-MM-dd HH:mm")+" &middot; "+steps.Count+" steps");
             int n=0;
-            foreach(var s in steps)writer.Write("<section><h3>"+(++n)+". "+WebUtility.HtmlEncode(s.Label)+"</h3><p>"+WebUtility.HtmlEncode(s.Note)+"</p><img src='data:image/jpeg;base64,"+Convert.ToBase64String(s.Photo)+"'></section>");
+            foreach(var s in steps)writer.Write("<section><h3>"+(++n)+". "+WebUtility.HtmlEncode(s.Label)+"</h3><p>"+WebUtility.HtmlEncode(s.Note)+"</p><img src='data:"+s.Mime+";base64,"+Convert.ToBase64String(s.Photo)+"'></section>");
         }
     }
     void Save(){
@@ -196,6 +224,19 @@ class Recorder : Form {
             }catch(Exception e){MessageBox.Show(e.Message,"Save failed");}
         }
     }
+    static void VerifyRedaction(string html,string original){
+        const string marker="data:image/png;base64,";
+        int start=html.LastIndexOf(marker,StringComparison.Ordinal)+marker.Length;
+        if(start<marker.Length || html.Contains(original) || !html.Contains("&lt;test&gt;"))throw new Exception("Unsafe report");
+        var bytes=Convert.FromBase64String(html.Substring(start,html.IndexOf("'",start)-start));
+        using(var stream=new MemoryStream(bytes))
+        using(var bmp=new Bitmap(stream)){
+            for(int y=0;y<60;y++)for(int x=0;x<100;x++){
+                bool covered=(x>=20 && x<60 && y>=10 && y<40) || (x>=90 && y>=50);
+                if(bmp.GetPixel(x,y).ToArgb()!=(covered?Color.Black:Color.White).ToArgb())throw new Exception("Mask mismatch");
+            }
+        }
+    }
     public static void Test(){
         using(var f=new Recorder()){
             f.CreateControl();
@@ -205,15 +246,24 @@ class Recorder : Form {
             f.Stop();
             f.RecordClick(Screen.PrimaryScreen.Bounds.Location,IntPtr.Zero,513,DateTime.Now);
             f.note.Text="<test>";
+            string original=Convert.ToBase64String(f.steps[0].Photo);
+            using(var sample=new Bitmap(100,60)){
+                using(var graphics=Graphics.FromImage(sample))graphics.Clear(Color.White);
+                var view=new Size(50,30);
+                var first=Redactor.Map(new Point(30,20),new Point(10,5),view,sample.Size);
+                var second=Redactor.Map(new Point(45,25),new Point(75,45),view,sample.Size);
+                f.steps[0].Photo=Redactor.Flatten(sample,new[]{first,second});
+                f.steps[0].Mime="image/png";
+            }
             var ms=new MemoryStream();f.Report(ms);
+            VerifyRedaction(Encoding.UTF8.GetString(ms.ToArray()),original);
             if(!Encoding.UTF8.GetString(ms.ToArray()).Contains("&lt;test&gt;"))throw new Exception();
             var archive=new MemoryStream();
             using(var zip=new ZipArchive(archive,ZipArchiveMode.Create,true))f.Report(zip.CreateEntry("Steps.html").Open());
             archive.Position=0;
-            using(var zip=new ZipArchive(archive,ZipArchiveMode.Read))if(zip.GetEntry("Steps.html").Length<1000)throw new Exception();
+            using(var zip=new ZipArchive(archive,ZipArchiveMode.Read))using(var reader=new StreamReader(zip.GetEntry("Steps.html").Open()))VerifyRedaction(reader.ReadToEnd(),original);
             f.Delete();
             if(f.steps.Count!=0)throw new Exception();
         }
     }
 }
-

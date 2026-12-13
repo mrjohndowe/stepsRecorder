@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Cover sensitive screenshot areas with permanent black boxes and edit step titles before exporting HTML or ZIP reports.
+
 - Added a Dowe recording icon to the app, installer, Windows shortcuts and download page.
 - Added direct installer and portable downloads that follow the latest stable GitHub release.
 - Added release history to the download page.
