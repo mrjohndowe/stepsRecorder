@@ -7,12 +7,12 @@ using System.Security.Cryptography;
 using System.Web.Script.Serialization;
 using System.Reflection;
 using System.Runtime.InteropServices;
-[assembly:AssemblyVersion("1.0.0.0")]
+
 [assembly:AssemblyCompany("Dowe Technologies LLC")]
 [assembly:AssemblyProduct("Dowe Steps Recorder")]
 static class Distribution {
     public static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Dowe Technologies","Steps Recorder");
-    static readonly Version Current = Assembly.GetExecutingAssembly().GetName().Version;
+    internal static readonly Version Current = Assembly.GetExecutingAssembly().GetName().Version;
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [STAThread] static int Main(string[] args) {
         try {
@@ -53,21 +53,19 @@ static class Distribution {
         using(var h=SHA256.Create()) return "sha256:"+BitConverter.ToString(h.ComputeHash(bytes)).Replace("-","").ToLowerInvariant();
     }
     public static async void Check(Recorder owner,bool manual) {
-        string repo=Feed.Repo;
-        string config=Path.Combine(Root,"updates.txt");
-        if(repo=="" && File.Exists(config)) {
-            try { repo=File.ReadAllText(config).Trim(); } catch(IOException) { return; }
-        }
-        if(!System.Text.RegularExpressions.Regex.IsMatch(repo,@"^[A-Za-z0-9-]+/[A-Za-z0-9_-][A-Za-z0-9_.-]*$")) {
-            if(manual) MessageBox.Show(owner,"To enable automatic checks, save a trusted public GitHub owner/repository in "+config+"","Updates");
-            return;
-        }
+        const string repo="mrjohndowe/stepsRecorder";
         try {
             using(var client=new HttpClient()) {
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("DoweStepsRecorder/1.0");
                 client.Timeout=TimeSpan.FromSeconds(60);
                 client.MaxResponseContentBufferSize=32000000;
-                string json=await client.GetStringAsync("https://api.github.com/repos/"+repo+"/releases/latest");
+                var response=await client.GetAsync("https://api.github.com/repos/"+repo+"/releases/latest");
+                if(response.StatusCode==System.Net.HttpStatusCode.NotFound){
+                    if(manual && !owner.IsDisposed) MessageBox.Show(owner,"No published releases yet.");
+                    return;
+                }
+                response.EnsureSuccessStatusCode();
+                string json=await response.Content.ReadAsStringAsync();
                 dynamic release=new JavaScriptSerializer().DeserializeObject(json);
                 Version next=new Version(((string)release["tag_name"]).TrimStart('v'));
                 if(owner.IsDisposed || owner.Busy) return;
@@ -87,6 +85,8 @@ static class Distribution {
                     Directory.CreateDirectory(folder);
                     string file=Path.Combine(folder,"StepsRecorderSetup.exe");
                     File.WriteAllBytes(file,data);
+                    if(new Version(FileVersionInfo.GetVersionInfo(file).FileVersion)!=next)
+                        throw new InvalidDataException("Installer version does not match release.");
                     Process.Start(file);
                     owner.Close();
                     return;
@@ -96,6 +96,3 @@ static class Distribution {
         } catch(Exception e) { if(manual && !owner.IsDisposed) MessageBox.Show(owner,e.Message,"Update unavailable"); }
     }
 }
-
-
-

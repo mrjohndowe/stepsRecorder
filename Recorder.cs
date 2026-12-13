@@ -113,7 +113,7 @@ class Recorder : Form {
         update.Enabled=!Busy;
         string mode=!active?"Ready":hook==IntPtr.Zero?"Paused":"Recording";
         status.Text=mode+"  /  "+steps.Count+(dirty?" *":"");
-        Text=mode+" - Dowe Steps Recorder";
+        Text=mode+" - Dowe Steps Recorder v"+Distribution.Current;
     }
     bool Discard(){return !dirty || MessageBox.Show(this,"Discard unsaved steps and comments?","Steps Recorder",MessageBoxButtons.YesNo)==DialogResult.Yes;}
     void Start(){
@@ -215,4 +215,3 @@ class Recorder : Form {
         }
     }
 }
-

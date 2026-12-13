@@ -12,29 +12,10 @@ Shortcuts are created on the desktop and Start menu. To uninstall, close the app
 `%LOCALAPPDATA%\Dowe Technologies\Steps Recorder`.  
 This includes preferences and previous versions.
 
-Automatic updates require a public GitHub repository you control. For this build, create  
-`%LOCALAPPDATA%\Dowe Technologies\Steps Recorder\updates.txt`  
-containing only owner/repository in UTF-8. Create the folder if needed. Remove the file to disable checks. Only use a trusted repository because it supplies executable code.
+The app checks [GitHub Releases](https://github.com/mrjohndowe/stepsRecorder/releases/latest) on startup and when you click Updates. No updates.txt is required. It verifies the installer against the GitHub SHA-256 digest and release version, then asks before restarting. No recordings are uploaded. Install the new setup once to enable this feed on 1.0.0.0 installations.
 
-Build with powershell  
-```powershell
-$scriptFile = ".\build.ps1"
-$testCommand = "-- --test-install"
-$filePath = "J:\.gitClones\stepsRecorder"
+## Releases
 
-Set-Location $filePath
-$startProgram = "Start-Process -Wait -PassThru"
+Each push to main triggers a Windows build and tests. Successful runs publish both executables under a new tag. Commits pushed together share one release. Reruns keep the same version. Keep the workflow run counter intact. Versions start at 1.0.1.0 and roll to 1.1.0.0 at run 60000. Allow Actions to write repository contents.
 
-if($startProgram -eq 0){
-    powershell -ExecutionPolicy Bypass -File $scriptFile 
-}else{
-    powershell -ExecutionPolicy Bypass -File $scriptFile 
-}
-
-
-```
-
-from the source directory. Optionally pass -Repository owner/repository to embed the feed. Increment AssemblyVersion in Distribution.cs before each release. Publish a stable GitHub release with matching tag (for example v1.0.1.0) and attach dist\StepsRecorderSetup.exe with its original name. The installed app checks at startup and via Updates, downloads newer builds, verifies GitHub's SHA-256 digest and asks before restarting. Save work first. A checksum does not verify publisher identity. No recording is uploaded.
-
-Run `dist\StepsRecorder.exe --test` and `--test-install` separately with `Start-Process -Wait -PassThru`.  
-Exit code zero indicates success. The tests use a synthetic image and temporary shortcut.
+Download current builds from Releases. The executables in the source tree are starter builds (1.0.0.1). For local testing run build.ps1 from Windows PowerShell. Run dist\StepsRecorder.exe separately with --test and --test-install using Start-Process -Wait -PassThru. Exit code zero indicates success.

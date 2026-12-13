@@ -1,0 +1,35 @@
+name: Release Steps Recorder
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        shell: powershell
+        run: |
+          .\build.ps1 -ReleaseNumber $env:GITHUB_RUN_NUMBER
+          foreach ($test in '--test', '--test-install') {
+            $process = Start-Process .\dist\StepsRecorder.exe -ArgumentList $test -PassThru
+            if (!$process.WaitForExit(60000) -or $process.ExitCode -ne 0) { throw "Failed $test" }
+          }
+      - name: Publish installer and portable app
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Item dist/StepsRecorderSetup.exe).VersionInfo.FileVersion
+          $tag = "v$version"
+          $latest = gh release list --exclude-drafts --exclude-pre-releases --limit 100 --json tagName | ConvertFrom-Json
+          if ($LASTEXITCODE) { throw "Cannot read releases" }
+          $makeLatest = 'true'
+          foreach ($item in $latest) {
+            if ($item.tagName -eq $tag) { Write-Host "$tag already published"; exit 0 }
+            if ([version]$item.tagName.TrimStart('v') -gt [version]$version) { $makeLatest = 'false' }
+          }
+          gh release create $tag dist/StepsRecorderSetup.exe dist/StepsRecorder.exe --target $env:GITHUB_SHA --title "Dowe Steps Recorder $tag" --generate-notes --latest=$makeLatest
+          if ($LASTEXITCODE) { throw "Release failed" }
