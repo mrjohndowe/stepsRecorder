@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -10,6 +11,9 @@ sealed class Redactor : Form {
     readonly PictureBox canvas = new PictureBox { Cursor=Cursors.Cross };
     readonly List<Rectangle> boxes = new List<Rectangle>();
     readonly Button undo, apply;
+    readonly CheckedListBox choices=new CheckedListBox{Dock=DockStyle.Fill,CheckOnClick=true};
+    List<Suggestion> hits=new List<Suggestion>();
+    public bool ScanFinished {get;private set;}
     readonly Image source;
     readonly TextBox caption;
     bool actual, dragging;
@@ -17,7 +21,7 @@ sealed class Redactor : Form {
     Rectangle draft;
     public string Caption { get { return caption.Text; } }
 
-    public Redactor(Form owner, Image image, string label) {
+    public Redactor(Form owner, Image image, string label, Task<List<Suggestion>> scan) {
         source=image;
         Text="Redact screenshot";
         Icon=owner.Icon;
@@ -27,7 +31,7 @@ sealed class Redactor : Form {
         WindowState=FormWindowState.Maximized;
         MinimumSize=new Size(640,400);
         Padding=new Padding(12);
-        var row=new FlowLayoutPanel { Dock=DockStyle.Bottom,Height=48 };
+        var row=new FlowLayoutPanel { Dock=DockStyle.Bottom,AutoSize=true };
         var zoom=MakeButton("Actual size");
         undo=MakeButton("Undo");
         apply=MakeButton("Apply permanently");
@@ -37,7 +41,33 @@ sealed class Redactor : Form {
         row.Controls.AddRange(new Control[]{zoom,undo,apply,cancel});
         caption=new TextBox { Dock=DockStyle.Top,Text=label,BackColor=BackColor,ForeColor=ForeColor };
         Controls.Add(viewport);
+        var sidebar=new Panel{Dock=DockStyle.Right,Width=206,Padding=new Padding(8,8,0,4)};
+        var info=new Label{Dock=DockStyle.Top,Height=92,Text="Scanning on this device..."};
+        var all=MakeButton("Select all");
+        var none=MakeButton("Clear selection");
+        var skip=MakeButton("Keep original");
+        all.Dock=none.Dock=skip.Dock=DockStyle.Bottom;
+        choices.BackColor=BackColor;choices.ForeColor=ForeColor;
+        sidebar.Controls.Add(choices);sidebar.Controls.Add(info);
+        sidebar.Controls.Add(all);sidebar.Controls.Add(none);sidebar.Controls.Add(skip);
+        Controls.Add(sidebar);
         Controls.Add(caption);
+        all.Click+=delegate{for(int i=0;i<hits.Count;i++)choices.SetItemChecked(i,true);};
+        none.Click+=delegate{for(int i=0;i<hits.Count;i++)choices.SetItemChecked(i,false);};
+        skip.Click+=delegate{DialogResult=DialogResult.Ignore;};
+        choices.ItemCheck+=delegate{if(IsHandleCreated)BeginInvoke((Action)delegate{RefreshTools(label);});};
+        choices.SelectedIndexChanged+=delegate{canvas.Invalidate();};
+        Shown+=async delegate{
+            try{
+                var found=await scan;
+                if(IsDisposed)return;
+                hits=found;
+                foreach(var hit in hits)choices.Items.Add(hit,false);
+                info.Text=hits.Count+" suggestions. Check boxes to cover them. Review for missed text.";
+                ScanFinished=true;
+                canvas.Invalidate();
+            }catch(Exception){if(!IsDisposed)info.Text="Scan unavailable. Draw boxes manually and review before exporting.";}
+        };
         Controls.Add(new Label { Dock=DockStyle.Top,Height=32,Text="Drag to cover private areas. Check the step title below for sensitive text." });
         Controls.Add(row);
         viewport.Controls.Add(canvas);
@@ -49,6 +79,15 @@ sealed class Redactor : Form {
         apply.Click+=delegate{DialogResult=DialogResult.OK;};
         canvas.Paint+=delegate(object sender, PaintEventArgs e){
             e.Graphics.DrawImage(source,canvas.ClientRectangle);
+            for(int i=0;i<hits.Count;i++){
+                var b=hits[i].Bounds;
+                var r=Map(b.Location,new Point(b.Right,b.Bottom),source.Size,canvas.Size);
+                if(choices.GetItemChecked(i))PaintBox(e.Graphics,b);
+                else e.Graphics.DrawRectangle(choices.SelectedIndex==i?Pens.Cyan:Pens.Orange,r);
+                var pos=new Point(r.X,Math.Max(0,r.Y-Font.Height-2));
+                e.Graphics.FillRectangle(Brushes.Orange,pos.X,pos.Y,38,Font.Height+2);
+                e.Graphics.DrawString((i+1).ToString(),Font,Brushes.Black,pos);
+            }
             foreach(var box in boxes) PaintBox(e.Graphics,box);
             if(dragging) PaintBox(e.Graphics,draft);
         };
@@ -80,7 +119,7 @@ sealed class Redactor : Form {
     }
     void RefreshTools(string original){
         undo.Enabled=boxes.Count>0;
-        apply.Enabled=undo.Enabled || Caption!=original;
+        apply.Enabled=choices.CheckedItems.Count>0 || undo.Enabled || Caption!=original;
         canvas.Invalidate();
     }
     void Fit(){
@@ -103,7 +142,31 @@ sealed class Redactor : Form {
         g.FillRectangle(Brushes.Black,r);
         g.DrawRectangle(Pens.OrangeRed,r.X,r.Y,r.Width-1,r.Height-1);
     }
-    public byte[] Render(){return boxes.Count==0?null:Flatten(source,boxes);}
+    internal static void TestSelection(Form owner){
+        using(var sample=new Bitmap(100,60)){
+            using(var g=Graphics.FromImage(sample))g.Clear(Color.White);
+            var found=new List<Suggestion>{
+                new Suggestion{Bounds=new Rectangle(0,0,20,20),Kind="Phone"},
+                new Suggestion{Bounds=new Rectangle(60,30,20,20),Kind="Personal"}
+            };
+            using(var editor=new Redactor(owner,sample,"Test",Task.FromResult(found))){
+                editor.hits=found;
+                foreach(var hit in found)editor.choices.Items.Add(hit);
+                if(editor.Render()!=null)throw new Exception("Unexpected automatic mask");
+                editor.choices.SetItemChecked(1,true);
+                using(var bytes=new MemoryStream(editor.Render()))
+                using(var result=new Bitmap(bytes)){
+                    if(result.GetPixel(5,5).ToArgb()!=Color.White.ToArgb() || result.GetPixel(65,35).ToArgb()!=Color.Black.ToArgb())
+                        throw new Exception("Wrong suggestion applied");
+                }
+            }
+        }
+    }
+    public byte[] Render(){
+        var selected=new List<Rectangle>(boxes);
+        foreach(int i in choices.CheckedIndices)selected.Add(hits[i].Bounds);
+        return selected.Count==0?null:Flatten(source,selected);
+    }
     internal static byte[] Flatten(Image image,IEnumerable<Rectangle> masks){
         using(var bmp=new Bitmap(image.Width,image.Height,PixelFormat.Format24bppRgb))
         using(var output=new MemoryStream()){

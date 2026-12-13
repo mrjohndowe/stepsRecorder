@@ -1,3 +1,4 @@
+﻿using System.Threading.Tasks;
 using System;
 using System.IO;
 using System.Drawing;
@@ -25,10 +26,23 @@ class Recorder : Form {
         public bool Enter;
         public byte[] Photo;
         public string Mime="image/jpeg";
-        public override string ToString(){ return Label; }
+        public Task<List<Suggestion>> Scan;
+        public bool Reviewed;
+        public string Warning {
+            get {
+                if(Reviewed)return "";
+                if(Scan==null || !Scan.IsCompleted)return "[Pending] ";
+                if(Scan.IsFaulted)return "[Check manually] ";
+                return Scan.Result.Count>0?"[Review] ":"";
+            }
+        }
+        public override string ToString(){ return Warning+Label; }
+    }
+    class StepList : ListBox {
+        public void RefreshStep(int index){RefreshItem(index);}
     }
     readonly List<Step> steps=new List<Step>();
-    readonly ListBox list=new ListBox{Dock=DockStyle.Left,Width=295,HorizontalScrollbar=true,IntegralHeight=false};
+    readonly StepList list=new StepList{Dock=DockStyle.Left,Width=295,HorizontalScrollbar=true,IntegralHeight=false};
     readonly Button redact=new Button{Text="Redact screenshot",Dock=DockStyle.Top,FlatStyle=FlatStyle.Flat,Height=36};
     readonly PictureBox preview=new PictureBox{Dock=DockStyle.Fill,SizeMode=PictureBoxSizeMode.Zoom};
     readonly Panel instructions=new Panel{Dock=DockStyle.Bottom,Height=42,Padding=new Padding(0,7,0,4),Enabled=false};
@@ -39,7 +53,7 @@ class Recorder : Form {
     readonly TextBox note=new TextBox{Dock=DockStyle.Bottom,Multiline=true,Height=61,ScrollBars=ScrollBars.Vertical};
     readonly Label status=new Label{AutoSize=true,Margin=new Padding(8,13,4,4)};
     readonly FlowLayoutPanel bar=new FlowLayoutPanel{Dock=DockStyle.Top,Height=58,Padding=new Padding(0,5,0,0)};
-    readonly Button start,pause,stop,save,remove,theme,update;
+    readonly Button settings,start,pause,stop,save,remove,theme,update;
     readonly MouseProc callback;
     readonly int pid=Process.GetCurrentProcess().Id;
     IntPtr hook;
@@ -74,7 +88,19 @@ class Recorder : Form {
         save=Add("Save report",Save);
         theme=Add("Light mode",delegate{dark=!dark;Colors();try{Directory.CreateDirectory(Distribution.Root);File.WriteAllText(Path.Combine(Distribution.Root,"theme"),dark?"dark":"light");}catch(IOException){}});
         update=Add("Updates",delegate{Distribution.Check(this,true);});
+        PrivacySettings.LoadValues();
+        settings=Add("Settings",delegate{
+            using(var dialog=new PrivacySettings(this)){
+                if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+                foreach(var step in steps){step.Scan=null;step.Reviewed=false;}
+                for(int i=0;i<steps.Count;i++)list.RefreshStep(i);
+                ScanSteps();
+                State();
+            }
+        });
         bar.Controls.Add(status);
+        bar.AutoSize=true;
+        bar.AutoSizeMode=AutoSizeMode.GrowAndShrink;
         var body=new Panel{Dock=DockStyle.Fill,Padding=new Padding(12,0,0,0)};
         body.Controls.Add(preview);
         body.Controls.Add(redact);
@@ -121,6 +147,7 @@ class Recorder : Form {
         Shown+=delegate{Distribution.Check(this,false);};
         FormClosing+=delegate(object sender,FormClosingEventArgs e){
             if(!Discard()){e.Cancel=true;return;}
+            closing=true;
             Stop();
         };
     }
@@ -147,12 +174,20 @@ class Recorder : Form {
         theme.Text=dark?"Light mode":"Dark mode";
     }
     void State(){
+        settings.Enabled=!active;
         start.Enabled=!active;
         pause.Enabled=stop.Enabled=active;
         pause.Text=hook==IntPtr.Zero && active?"Resume":"Pause";
         save.Enabled=!active && steps.Count>0;
         remove.Enabled=list.SelectedIndex>=0;
         redact.Enabled=remove.Enabled && hook==IntPtr.Zero;
+        var selected=list.SelectedItem as Step;
+        redact.Text="Redact screenshot";
+        if(selected!=null && !active && !selected.Reviewed){
+            if(selected.Scan==null || !selected.Scan.IsCompleted)redact.Text+="  |  Scanning locally...";
+            else if(selected.Scan.IsFaulted)redact.Text+="  |  Scan unavailable - check manually";
+            else redact.Text+="  |  "+selected.Scan.Result.Count+" suggestions";
+        }
         update.Enabled=!Busy;
         string mode=!active?"Ready":hook==IntPtr.Zero?"Paused":"Recording";
         status.Text=mode+"  /  "+steps.Count+(dirty?" *":"");
@@ -174,7 +209,35 @@ class Recorder : Form {
         }
         State();
     }
-    void Stop(){if(hook!=IntPtr.Zero)Toggle();active=false;State();}
+    void Stop(){
+        if(hook!=IntPtr.Zero)Toggle();
+        active=false;
+        State();
+        if(Visible && !closing)ScanSteps();
+    }
+    bool closing,scanning;
+    Task<List<Suggestion>> BeginScan(Step step){
+        if(step.Scan==null){
+            byte[] bytes=step.Photo;
+            step.Scan=Task.Run(()=>Privacy.Scan(bytes));
+        }
+        return step.Scan;
+    }
+    async void ScanSteps(){
+        if(scanning)return;
+        scanning=true;
+        try{
+            while(!active && !closing && !IsDisposed){
+                var step=steps.Find(s=>!s.Reviewed && s.Scan==null);
+                if(step==null)break;
+                try{await BeginScan(step);}catch(Exception){ /* Flag for manual review. */ }
+                if(closing || IsDisposed)return;
+                int i=steps.IndexOf(step);
+                if(i>=0)list.RefreshStep(i);
+                State();
+            }
+        }finally{scanning=false;}
+    }
     IntPtr Mouse(int code,IntPtr msg,IntPtr data){
         int m=msg.ToInt32();
         if(code>=0 && (m==513||m==516||m==519)){
@@ -214,8 +277,15 @@ class Recorder : Form {
         var step=list.SelectedItem as Step;
         if(step==null || hook!=IntPtr.Zero)return;
         try {
-            using(var editor=new Redactor(this,preview.Image,step.Label)){
-                if(editor.ShowDialog(this)!=DialogResult.OK)return;
+            using(var editor=new Redactor(this,preview.Image,step.Label,BeginScan(step))){
+                var choice=editor.ShowDialog(this);
+                if(choice==DialogResult.Ignore){
+                    step.Reviewed=true;
+                    list.RefreshStep(list.SelectedIndex);
+                    State();
+                    return;
+                }
+                if(choice!=DialogResult.OK)return;
                 byte[] result=editor.Render();
                 if(result!=null){
                     size+=result.Length-step.Photo.Length;
@@ -223,6 +293,8 @@ class Recorder : Form {
                     step.Mime="image/png";
                 }
                 step.Label=editor.Caption;
+                step.Reviewed=editor.ScanFinished;
+                if(result!=null)step.Scan=null;
                 dirty=true;
                 int index=list.SelectedIndex;
                 list.SelectedIndex=-1;
@@ -287,6 +359,16 @@ class Recorder : Form {
     void Save(){
         using(var d=new SaveFileDialog{Filter="HTML report|*.html|ZIP archive|*.zip",FileName="Steps-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")}){
             if(d.ShowDialog(this)!=DialogResult.OK || !AskDescription(d.FileName))return;
+            int review=steps.FindIndex(s=>s.Warning.Length>0);
+            int text=steps.FindIndex(s=>Privacy.Sensitive(s.Label)||Privacy.Sensitive(s.Note)||Privacy.Sensitive(s.Typed));
+            if(PrivacySettings.Unavailable || review>=0 || text>=0 || Privacy.Sensitive(description)){
+                string warning=(PrivacySettings.Unavailable?"Personal list unavailable.\n":"")+(review>=0?"Some screenshots have suggestions, incomplete scans or unavailable scans.\n":"")+
+                    (text>=0 || Privacy.Sensitive(description)?"Report text may contain sensitive information.\n":"");
+                if(MessageBox.Show(this,warning+"Export as shown without further review?","Privacy review",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){
+                    if(review>=0 || text>=0)list.SelectedIndex=review>=0?review:text;
+                    return;
+                }
+            }
             try{
                 using(var file=File.Create(d.FileName)){
                     if(d.FilterIndex==2)using(var zip=new ZipArchive(file,ZipArchiveMode.Create))Report(zip.CreateEntry("Steps.html").Open(),d.FileName);
@@ -316,7 +398,17 @@ class Recorder : Form {
     }
     public static void Test(){
         using(var f=new Recorder()){
+            PrivacySettings.Values=new string[0];
+            if(!Privacy.Sensitive("user@example.com") || !Privacy.Sensitive("719-555-0123") ||
+               !Privacy.Sensitive("123-45-6789") || !Privacy.Sensitive("4111 1111 1111 1111") ||
+               !Privacy.Sensitive("Password: sample") || Privacy.Sensitive("Open settings"))throw new Exception("Privacy patterns");
             f.CreateControl();
+            Redactor.TestSelection(f);
+            var saved=PrivacySettings.Values;
+            try{
+                PrivacySettings.Values=new[]{"Alex Example","555-1234"};
+                if(!Privacy.Sensitive("alex example") || !Privacy.Sensitive("555 1234"))throw new Exception("Personal patterns");
+            }finally{PrivacySettings.Values=saved;}
             f.Start();
             if(f.hook==IntPtr.Zero)throw new Exception();
             f.Toggle();
@@ -354,3 +446,4 @@ class Recorder : Form {
         }
     }
 }
+

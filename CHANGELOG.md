@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added local OCR suggestions, encrypted personal redaction settings, selectable masks and export warnings.
+
 - Added editable typing instructions, an optional Enter action and a Clear button for each click in HTML and ZIP reports.
 
 - Save an optional instruction or description directly below the report title.

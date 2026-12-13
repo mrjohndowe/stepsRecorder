@@ -14,6 +14,14 @@ Stop, select steps, add comments or remove images, then save HTML or ZIP. Extrac
 
 Select a click and enter the text to show in **Type**. Press Enter in that field or select **Then press Enter** to include the key instruction. Leave the field empty and check the box for a standalone Enter step. **Clear** removes both from the selected step. The line appears above the comment and screenshot. Text typed in other applications is never captured. Redact any sensitive information visible in screenshots separately.
 
+## Privacy settings and suggested redactions
+
+Open Settings while stopped. Enter one name, address, email, phone number or other phrase per line. Save and rescan encrypts this list for your Windows account in %LOCALAPPDATA%\Dowe Technologies\Steps Recorder\privacy.dat. Remove a line and save to forget it.
+
+Stop triggers local Windows OCR. Select a flagged step and open Redact screenshot. Numbered outlines show candidates for personal entries, email addresses, US phone numbers, SSNs, long card-like numbers and some labeled secrets. Check individual candidates or select all. Add manual boxes as needed. Apply permanently replaces the image, Keep original dismisses the suggestions and discards edits, and Cancel leaves the review pending.
+
+OCR can miss small, split or distorted text. Review every image before sharing. If OCR is unavailable, use manual boxes. Report titles, notes, typing instructions and descriptions are checked for patterns, but you must edit sensitive text yourself. Saving with pending scans or possible matches prompts for confirmation. Building from source requires the Windows 10 or 11 SDK for Windows.winmd.
+
 ## Cover private information
 
 Pause or stop recording, select a step and click **Redact screenshot**. Drag over each private area with a little extra margin. Use **Actual size** to zoom in, scroll to inspect details, or **Undo** to remove the last box. Edit the step title if it names a private document. **Cancel** discards pending edits.
