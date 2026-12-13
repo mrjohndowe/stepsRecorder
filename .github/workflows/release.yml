@@ -31,5 +31,6 @@ jobs:
             if ($item.tagName -eq $tag) { Write-Host "$tag already published"; exit 0 }
             if ([version]$item.tagName.TrimStart('v') -gt [version]$version) { $makeLatest = 'false' }
           }
-          gh release create $tag dist/StepsRecorderSetup.exe dist/StepsRecorder.exe --target $env:GITHUB_SHA --title "Dowe Steps Recorder $tag" --generate-notes --latest=$makeLatest
+          $summary = (git log -1 --format=%s).Trim()
+          gh release create $tag dist/StepsRecorderSetup.exe dist/StepsRecorder.exe --target $env:GITHUB_SHA --title "Dowe Steps Recorder $tag" --notes "$summary" --generate-notes --latest=$makeLatest
           if ($LASTEXITCODE) { throw "Release failed" }

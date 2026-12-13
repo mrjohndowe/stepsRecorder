@@ -47,6 +47,7 @@ class Recorder : Form {
         return b;
     }
     public Recorder(){
+        Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         callback=Mouse;
         Text="Steps Recorder   |   Dowe Technologies";
         Font=new Font("Segoe UI",10);
@@ -215,3 +216,4 @@ class Recorder : Form {
         }
     }
 }
+

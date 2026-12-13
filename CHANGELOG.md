@@ -1,0 +1,18 @@
+# Changelog
+
+## Unreleased
+
+- Added a Dowe recording icon to the app, installer, Windows shortcuts and download page.
+- Added direct installer and portable downloads that follow the latest stable GitHub release.
+- Added release history to the download page.
+
+## [v1.0.1.0](https://github.com/mrjohndowe/stepsRecorder/releases/tag/v1.0.1.0)
+
+- Added automatic versioning and GitHub releases.
+- Added startup update checks and installer checksum and version verification.
+- Displayed the installed version in the title bar.
+
+## v1.0.0.0
+
+- Introduced click capture, highlighted screenshots, pause and resume, comments and HTML or ZIP exports.
+- Included dark and light themes, a portable executable and per-user installation.

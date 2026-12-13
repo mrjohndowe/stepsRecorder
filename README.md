@@ -1,6 +1,10 @@
-# Dowe Steps Recorder 1.0
+# Dowe Steps Recorder
 
-Extract the ZIP. Run StepsRecorderSetup.exe to install for your Windows account, or StepsRecorder.exe to run directly. Keep the installer filename intact. Both use Windows 11's built-in .NET Framework. These binaries are unsigned.
+[![Download for Windows](https://img.shields.io/badge/Download_for_Windows-Installer-c31d30?style=for-the-badge)](https://github.com/mrjohndowe/stepsRecorder/releases/latest/download/StepsRecorderSetup.exe)
+
+[Portable download](https://github.com/mrjohndowe/stepsRecorder/releases/latest/download/StepsRecorder.exe) · [Changelog](CHANGELOG.md) · [All releases](https://github.com/mrjohndowe/stepsRecorder/releases)
+
+Run StepsRecorderSetup.exe to install for your Windows account, or StepsRecorder.exe to run directly. Keep the installer filename intact. Both use Windows 11's built-in .NET Framework. These binaries are unsigned.
 
 Press Record and click outside the recorder. Each mouse press records the clicked monitor with a red circle, window title, position and time. The recorder ignores its own controls. Pause before viewing sensitive information. Keyboard input is not logged, but visible text can appear in screenshots. Elevated apps, secure desktops and protected video may not capture. Rapid clicks can capture a later screen state.
 

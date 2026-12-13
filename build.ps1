@@ -7,7 +7,8 @@ $version = if ($ReleaseNumber) {
 } else { '1.0.0.1' }
 New-Item -ItemType Directory -Force dist | Out-Null
 Set-Content dist/Version.cs ('[assembly:System.Reflection.AssemblyVersion("' + $version + '")]') -Encoding ASCII
-& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ /resource:logo.png /r:System.Web.Extensions.dll /r:System.Net.Http.dll /r:System.IO.Compression.dll /out:dist\StepsRecorderSetup.exe Recorder.cs Distribution.cs dist\Version.cs
+& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /win32icon:docs\app.ico /optimize+ /resource:logo.png /r:System.Web.Extensions.dll /r:System.Net.Http.dll /r:System.IO.Compression.dll /out:dist\StepsRecorderSetup.exe Recorder.cs Distribution.cs dist\Version.cs
 if ($LASTEXITCODE) { throw 'Build failed' }
 Copy-Item dist\StepsRecorderSetup.exe dist\StepsRecorder.exe -Force
 Write-Host "Built Dowe Steps Recorder v$version"
+
