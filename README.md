@@ -1,4 +1,4 @@
-# Dowe Steps Recorder
+﻿# Dowe Steps Recorder
 
 [![Download for Windows](https://img.shields.io/badge/Download_for_Windows-Installer-c31d30?style=for-the-badge)](https://github.com/mrjohndowe/stepsRecorder/releases/latest/download/StepsRecorderSetup.exe)
 
@@ -16,7 +16,7 @@ Select a click and enter the text to show in **Type**. Press Enter in that field
 
 ## Privacy settings and suggested redactions
 
-Open Settings while stopped. Enter one name, address, email, phone number or other phrase per line. Save and rescan encrypts this list for your Windows account in %LOCALAPPDATA%\Dowe Technologies\Steps Recorder\privacy.dat. Remove a line and save to forget it.
+Open Settings while stopped. Use the separate boxes for names, phone numbers, email addresses, street addresses and other private text. Enter one value per line. Older saved entries appear in Other private text and still match automatically. Save and rescan encrypts this list for your Windows account in %LOCALAPPDATA%\Dowe Technologies\Steps Recorder\privacy.dat. Remove a line and save to forget it.
 
 Stop triggers local Windows OCR. Select a flagged step and open Redact screenshot. Numbered outlines show candidates for personal entries, email addresses, US phone numbers, SSNs, long card-like numbers and some labeled secrets. Check individual candidates or select all. Add manual boxes as needed. Apply permanently replaces the image, Keep original dismisses the suggestions and discards edits, and Cancel leaves the review pending.
 

@@ -404,6 +404,7 @@ class Recorder : Form {
                !Privacy.Sensitive("Password: sample") || Privacy.Sensitive("Open settings"))throw new Exception("Privacy patterns");
             f.CreateControl();
             Redactor.TestSelection(f);
+            PrivacySettings.Test();
             var saved=PrivacySettings.Values;
             try{
                 PrivacySettings.Values=new[]{"Alex Example","555-1234"};

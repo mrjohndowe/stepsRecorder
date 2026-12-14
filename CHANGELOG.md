@@ -1,6 +1,8 @@
-# Changelog
+﻿# Changelog
 
 ## Unreleased
+
+- Split privacy settings into five labeled input boxes and preserved existing redaction entries.
 
 - Added local OCR suggestions, encrypted personal redaction settings, selectable masks and export warnings.
 
