@@ -1,4 +1,5 @@
-﻿# Dowe Steps Recorder
+# Dowe Steps Recorder
+[![Download for Android](https://img.shields.io/badge/Download_for_Android-APK_Preview-257745?style=for-the-badge)](https://github.com/mrjohndowe/stepsRecorder/releases/download/android-v1.0.0/DoweStepsRecorder-Android.apk) · [Android release notes](https://github.com/mrjohndowe/stepsRecorder/releases/tag/android-v1.0.0)
 
 [![Download for Windows](https://img.shields.io/badge/Download_for_Windows-Installer-c31d30?style=for-the-badge)](https://github.com/mrjohndowe/stepsRecorder/releases/latest/download/StepsRecorderSetup.exe)
 

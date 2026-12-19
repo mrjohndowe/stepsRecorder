@@ -44,4 +44,41 @@ jobs:
         with:
           name: DoweStepsRecorder-Android
           path: android/app/build/outputs/apk/debug/app-debug.apk
+  publish:
+    name: Publish Android preview
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: android-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: DoweStepsRecorder-Android
+          path: android-release
+      - name: Publish versioned APK
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(sed -nE "s/.*versionName '([^']+)'.*/\1/p" android/app/build.gradle)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Invalid Android versionName"; exit 1; }
+          tag="android-v$version"
+          asset="android-release/DoweStepsRecorder-Android.apk"
+          mv android-release/app-debug.apk "$asset"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            if [[ "$(gh release view "$tag" --json isDraft --jq '.isDraft')" != "false" ]] ||
+               ! gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fxq 'DoweStepsRecorder-Android.apk'; then
+              echo "::error::Existing Android release is incomplete; inspect it before retrying"
+              exit 1
+            fi
+            echo "$tag already published. Increment Android versionName and versionCode for a new release."
+            exit 0
+          fi
+          gh release create "$tag" "$asset" --target "$GITHUB_SHA" --title "Dowe Steps Recorder Android $version (Preview)" --prerelease --latest=false --notes "Android 11 or newer. Debug-signed preview APK. Updates from a different debug signing key may require uninstalling the old preview; export recordings first. Windows releases are unchanged."
 

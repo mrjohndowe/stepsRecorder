@@ -1,4 +1,4 @@
-﻿# Dowe Steps Recorder for Android
+# Dowe Steps Recorder for Android
 
 Native Android companion to the Windows application. Android 11 (API 30) or newer, Java 17 and SDK 35.
 
@@ -31,3 +31,5 @@ All recordings stay in private app storage until explicitly exported. No interne
 
 This initial Android build is independently versioned; the Windows release workflow remains unchanged.
 
+## APK releases
+On pushes to main that change Android sources or the Android workflow, CI builds and publishes an independently versioned Android preview as a prerelease named android-vVERSION. The APK is named DoweStepsRecorder-Android.apk. Android releases are never marked Latest so the Windows update feed remains unaffected. Increment versionName and versionCode in app/build.gradle for each new preview. CI does not replace published APKs for the same version. The GitHub Pages site provides the Android download. Debug keys may differ between builds; back up recordings before uninstalling a prior preview. Production signing requires a dedicated persistent signing key.

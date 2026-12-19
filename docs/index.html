@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dowe Steps Recorder for Windows 11</title>
+<title>Dowe Steps Recorder for Windows and Android</title>
 <link rel="icon" href="app.ico">
 <style>
 *{box-sizing:border-box}body{margin:0;color:#f6f6fa;background:#101114;font:17px/1.55 "Segoe UI",sans-serif}
@@ -19,38 +19,52 @@ p,footer{color:#bbbdc8}p{max-width:530px}.hero p{font-size:20px}
 small{font-size:13px;letter-spacing:.14em;color:#ff848a;font-weight:700;text-transform:uppercase}
 .links{justify-content:flex-start;margin:32px 0 16px;font-size:16px}
 .button{background:#d32235;padding:15px 23px;border-radius:9px;font-weight:650;text-decoration:none;color:white}
-.button:hover{background:#f13749;color:white}.meta{font-size:14px;color:#bbbcc4}
+.button:hover{background:#f13749;color:white}.android-button{background:#257745}.android-button:hover{background:#329357}.android-panel{display:grid;grid-template-columns:1.5fr 1fr;gap:32px;align-items:center}.android-panel h2{font-size:34px;margin:0 0 10px}.android-panel .links{margin:22px 0 12px}.android-panel ul{color:#bbbdc8;padding-left:22px}@media(max-width:720px){.android-panel{display:block}}.meta{font-size:14px;color:#bbbcc4}
 section,footer{border-top:1px solid #343539}section{padding:32px 0 46px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5%}h2{letter-spacing:-.03em}h3{margin-bottom:4px}article p{margin:6px 0}
 @media(max-width:720px){.art{display:none}.hero,.grid{display:block}.hero{padding:52px 0}article{margin-bottom:26px}header,nav{gap:14px}}
 </style>
 </head>
 <body>
-<header><strong><img src="app.ico" width="36" alt="">Dowe Technologies</strong><nav><a href="#changes">Changelog</a><a href="https://github.com/mrjohndowe/stepsRecorder">GitHub ↗</a></nav></header>
+<header><strong><img src="app.ico" width="36" alt="">Dowe Technologies</strong><nav><a href="#android">Android</a><a href="#changes">Changelog</a><a href="https://github.com/mrjohndowe/stepsRecorder">GitHub ↗</a></nav></header>
 <main>
 <div class="hero"><div>
-<small>Windows 11</small>
+<small>Windows 11 &amp; Android 11+</small>
 <h1>Steps Recorder</h1>
-<p>Turn your clicks into a step-by-step guide. Capture screenshots, add notes and share a report that opens in any browser.</p>
+<p>Turn your clicks and taps into a step-by-step guide. Capture screenshots, add notes and share a report that opens in any browser.</p>
 <div class="links">
 <a class="button" href="https://github.com/mrjohndowe/stepsRecorder/releases/latest/download/StepsRecorderSetup.exe">↓ Download for Windows</a>
 <a href="https://github.com/mrjohndowe/stepsRecorder/releases/latest/download/StepsRecorder.exe">Portable version</a></div>
 <div class="meta"><a id="release" href="https://github.com/mrjohndowe/stepsRecorder/releases/latest">Latest release</a> · Unsigned Windows executable</div>
-</div><div class="art"><img src="app.ico" alt=""></div></div>
+<div class="links"><a class="button android-button" href="#android">Download for Android</a></div></div><div class="art"><img src="app.ico" alt=""></div></div>
 <section class="grid">
-<article><small>01</small><h3>Record clicks</h3><p>Each click captures the display and marks where you clicked. Pause before opening private information.</p></article>
-<article><small>02</small><h3>Review each step</h3><p>Add instructions or remove sensitive screenshots. Your recordings stay on your computer.</p></article>
+<article><small>01</small><h3>Record clicks</h3><p>Capture supported clicks and taps with screenshots. Pause before opening private information.</p></article>
+<article><small>02</small><h3>Review each step</h3><p>Add instructions or remove sensitive screenshots. Your recordings stay on your device.</p></article>
 <article><small>03</small><h3>Share the guide</h3><p>Save a standalone HTML report or ZIP archive. Print from your browser to create a PDF.</p></article>
 </section>
+<section id="android" class="android-panel">
+<div><small>Android 11 or newer</small><h2>Steps Recorder for Android</h2>
+<p>Record supported taps and scrolls, review screenshots, redact sensitive information and export illustrated guides from your phone or tablet.</p>
+<div class="links"><a id="android-download" class="button android-button" href="https://github.com/mrjohndowe/stepsRecorder/releases/download/android-v1.0.0/DoweStepsRecorder-Android.apk">Download Android APK</a><a id="android-release" href="https://github.com/mrjohndowe/stepsRecorder/releases/tag/android-v1.0.0">Release notes</a></div>
+<div id="android-version" class="meta">v1.0.0 preview &middot; Debug-signed APK</div></div>
+<div><h3>Install on your device</h3><ul><li>Download and open the APK.</li><li>Allow installation from your browser or file manager when prompted.</li><li>Open Steps Recorder and enable the recording permissions.</li></ul><p class="meta">Preview builds may require uninstalling an older debug-signed APK. Export recordings before uninstalling.</p></div></section>
 <section id="changes"><h2>Changelog</h2>
 <div id="history"><h3>v1.0.1.0</h3><p>Added automatic release checks, installer verification and version numbers in the title bar.</p></div>
 <a href="https://github.com/mrjohndowe/stepsRecorder/releases">All releases ↗</a>
 </section></main>
 <footer>Dowe Technologies LLC<a href="https://github.com/mrjohndowe/stepsRecorder/issues">Report an issue ↗</a></footer>
 <script>
-fetch('https://api.github.com/repos/mrjohndowe/stepsRecorder/releases?per_page=10')
+fetch('https://api.github.com/repos/mrjohndowe/stepsRecorder/releases?per_page=100')
 .then(r=>r.json()).then(data=>{
- const releases=data.filter(r=>!r.draft&&!r.prerelease).slice(0,3);
+ if(!Array.isArray(data))return;
+ const android=data.filter(r=>!r.draft&&/^android-v\d+\.\d+\.\d+$/.test(r.tag_name)&&r.assets.some(a=>a.name==='DoweStepsRecorder-Android.apk')).sort((a,b)=>b.tag_name.localeCompare(a.tag_name,undefined,{numeric:true}))[0];
+ if(android){
+  const apk=android.assets.find(a=>a.name==='DoweStepsRecorder-Android.apk');
+  document.getElementById('android-download').href=apk.browser_download_url;
+  document.getElementById('android-release').href=android.html_url;
+  document.getElementById('android-version').textContent=android.tag_name.replace('android-','')+' preview · Debug-signed APK';
+ }
+ const releases=data.filter(r=>!r.draft&&!r.prerelease&&/^v\d/.test(r.tag_name)).slice(0,3);
  if(!releases.length)return;
  const history=document.getElementById('history');
  const initial=history.querySelector('p').textContent;
